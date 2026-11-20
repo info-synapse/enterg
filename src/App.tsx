@@ -1,3 +1,4 @@
+import { BackendSlipProvider } from '@/state/BackendSlipContext';
 import { Deposit2 } from '@/pages/account/Deposit2';
 import { Bets2 } from '@/pages/account/Bets2';
 import { BetsPro } from '@/pages/account/BetsPro';
@@ -38,7 +39,7 @@ export default function App() {
       <LiveProvider>
         <AuthProvider>
           <FavouritesProvider>
-          <BetSlipProvider>
+          <BetSlipProvider><BackendSlipProvider>
             <HashRouter>
               <Routes>
                 <Route path="/" element={<Home />} />
@@ -75,7 +76,7 @@ export default function App() {
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </HashRouter>
-          </BetSlipProvider>
+          </BackendSlipProvider></BetSlipProvider>
           </FavouritesProvider>
         </AuthProvider>
       </LiveProvider>

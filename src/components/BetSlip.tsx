@@ -1,3 +1,5 @@
+import { BackendSlipPanel } from './BackendSlipPanel';
+import { useBackendSlip } from '@/state/BackendSlipContext';
 import { useEffect, useState } from 'react';
 import { api } from '@/api';
 import type { Bet } from '@/api/types';
@@ -33,16 +35,27 @@ function StakeInput({ id, value, onChange }: { id: string; value: number; onChan
 export function BetSlipPanel({ onClose }: { onClose?: () => void }) {
   const slip = useBetSlip();
   const { player, balance } = useAuth();
-  const [tab, setTab] = useState<'slip' | 'open' | 'code'>('slip');
+  const backend = useBackendSlip();
+  const tab = backend.selectedTab;
+  const setTab = (next: string) => {
+    if (next === 'bs1' || next === 'bs2') {
+      const variant = next === 'bs1' ? 1 : 2;
+      if (backend.draft?.variant !== variant) { void backend.act({ action: 'variant', variant }).then(() => backend.setTab(next)).catch(() => {}); return; }
+    }
+    backend.setTab(next);
+  };
+  const showAlternatives = import.meta.env.VITE_BETSLIP_SHOW_ALL !== 'false';
+  const configuredType = Number(import.meta.env.VITE_BETSLIP_TYPE ?? backend.draft?.productionType ?? 1);
   const count = slip.selections.length;
 
   return (
     <div className="slip">
       <div className="slip-head">
         <div className="seg" role="tablist" aria-label="Bet slip views">
-          <button role="tab" aria-selected={tab === 'slip'} className={tab === 'slip' ? 'active' : ''} onClick={() => setTab('slip')}>
+          <button hidden={!showAlternatives && configuredType !== 3} role="tab" aria-selected={tab === 'slip'} className={tab === 'slip' ? 'active' : ''} onClick={() => setTab('slip')}>
             Bet slip {count > 0 && <span className="slip-count" style={{ display: 'inline-grid', marginLeft: 6 }}>{count}</span>}
           </button>
+          {[1, 2].filter(v => showAlternatives || configuredType === v).map(v => <button key={v} role="tab" aria-selected={tab === `bs${v}`} className={tab === `bs${v}` ? 'active' : ''} disabled={backend.busy} onClick={() => setTab(`bs${v}`)}>BS{v}{backend.draft?.variant === v && !!backend.draft.lines.length && ` (${backend.draft.lines.length})`}</button>)}
           <button role="tab" aria-selected={tab === 'open'} className={tab === 'open' ? 'active' : ''} onClick={() => setTab('open')}>My bets</button>
           <button role="tab" aria-selected={tab === 'code'} className={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')}>Code</button>
         </div>
@@ -52,7 +65,7 @@ export function BetSlipPanel({ onClose }: { onClose?: () => void }) {
         {onClose && <button className="icon-btn" style={{ marginLeft: tab === 'slip' && count > 0 ? 0 : 'auto' }} onClick={onClose} aria-label="Close bet slip"><Icon name="close" /></button>}
       </div>
 
-      {tab === 'open' ? (
+      {tab === 'bs1' || tab === 'bs2' ? <BackendSlipPanel /> : tab === 'open' ? (
         <OpenBets />
       ) : tab === 'code' ? (
         <div className="slip-body">
@@ -217,13 +230,15 @@ export function OpenBets() {
 /** Floating pill (collapsed slip) + bottom sheet on smaller screens. */
 export function SlipPillAndSheet({ sportsMode }: { sportsMode: boolean }) {
   const slip = useBetSlip();
-  const count = slip.selections.length;
+  const backend = useBackendSlip();
+  const backendCount = backend.draft?.lines.length ?? 0;
+  const count = slip.selections.length + backendCount;
   return (
     <>
       {count > 0 && !slip.sheetOpen && !slip.pillHidden && (
         <button className={`slip-pill ${sportsMode ? 'sports' : ''}`} onClick={() => slip.setSheetOpen(true)} aria-label={`Open bet slip, ${count} selections`}>
           <span className="slip-count">{count}</span>
-          <span className="num">{count > 1 ? fmtOdds(slip.totalOdds) : fmtOdds(slip.liveOdds(slip.selections[0]))}</span>
+          <span className="num">{backendCount ? 'BS' + backend.draft?.variant : count > 1 ? fmtOdds(slip.totalOdds) : fmtOdds(slip.liveOdds(slip.selections[0]))}</span>
         </button>
       )}
       {/* Empty slip stays one tap away on sports pages, for booking codes and open bets. */}

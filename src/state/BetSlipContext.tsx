@@ -56,6 +56,7 @@ export function BetSlipProvider({ children }: { children: ReactNode }) {
   const has = useCallback((id: string) => selections.some((s) => s.selectionId === id), [selections]);
 
   const toggle = useCallback((s: SlipSelection) => {
+    if (s.eventId.startsWith('backend:') || s.selectionId.startsWith('backend:')) return;
     setReceipt(null);
     setError(undefined);
     setSelections((prev) => {
@@ -73,7 +74,7 @@ export function BetSlipProvider({ children }: { children: ReactNode }) {
   const addMany = useCallback((list: SlipSelection[]) => {
     setReceipt(null);
     setError(undefined);
-    const fresh = list.filter((s) => !selections.some((p) => p.selectionId === s.selectionId)).slice(0, MAX_SELECTIONS - selections.length);
+    const fresh = list.filter((s) => !s.eventId.startsWith('backend:') && !s.selectionId.startsWith('backend:') && !selections.some((p) => p.selectionId === s.selectionId)).slice(0, MAX_SELECTIONS - selections.length);
     if (!fresh.length) return 0;
     setSelections((prev) => [...prev, ...fresh]);
     setStakes((st) => ({ ...st, ...Object.fromEntries(fresh.filter((s) => !st[s.selectionId]).map((s) => [s.selectionId, 5])) }));

@@ -1,0 +1,56 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { HTTP_AUTH_MODE } from '@/api/mode';
+import { useAuth } from './AuthContext';
+
+export interface BackendPick { eventId: number; gameId: number; forecastCode: number; eventName: string; marketName: string; label: string }
+export interface BackendLine extends BackendPick { id: number; odds: number; parameter: number; group: string; banker: boolean; blocked: boolean }
+export interface BackendDraft { revision: number; variant: number; lines: BackendLine[]; stakes: Record<string, number>; factor: number; calculationError: string;
+  calculation: null | { systems: { size: number; columnCount: number; couponOdds: number }[] }; productionType?: number }
+export interface ColumnsResult { selections: { index: number; eventDescription: string; gameDescription: string; groupCode: string; banker: boolean; hasPresentationData: boolean }[]; columns: { index: number; odds: number; cells: string[] }[] }
+type Slip = { draft: BackendDraft | null; busy: boolean; error: string; selectedTab: string; setTab: (tab: string) => void;
+  act: (action: Record<string, unknown>) => Promise<ColumnsResult | undefined>; add: (selection: BackendPick) => Promise<void>; reload: () => Promise<void> };
+const Context = createContext<Slip | null>(null);
+const base = import.meta.env.VITE_API_BASE_URL ?? '/api';
+export function BackendSlipProvider({ children }: { children: ReactNode }) {
+  const [draft, setDraft] = useState<BackendDraft | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const initialTab = import.meta.env.VITE_BETSLIP_TYPE === '2' ? 'bs2' : import.meta.env.VITE_BETSLIP_TYPE === '3' ? 'slip' : 'bs1';
+  const [selectedTab, setTab] = useState<string>(initialTab);
+  const current = useRef(draft), locked = useRef(false), init = useRef<Promise<void> | null>(null);
+  const { player } = useAuth();
+  async function request(body?: Record<string, unknown>) {
+    const r = await fetch(`${base}/betslip`, { method: body ? 'POST' : 'GET', credentials: 'include', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-EnterG-Request': '1' }, body: body ? JSON.stringify(body) : undefined });
+    const value = await r.json();
+    if (!r.ok) throw new Error(value.error?.message ?? value.message ?? 'Could not update betslip.');
+    return value;
+  }
+  async function reload() {
+    if (!init.current) init.current = request().then(value => {
+      const first = !current.current; current.current = value; setDraft(value);
+      if (first) {
+        const type = import.meta.env.VITE_BETSLIP_SHOW_ALL === 'false' ? Number(import.meta.env.VITE_BETSLIP_TYPE ?? value.productionType ?? 1) : value.variant;
+        setTab(type === 3 ? 'slip' : type === 2 ? 'bs2' : 'bs1');
+      }
+    }).finally(() => { init.current = null; });
+    return init.current;
+  }
+  useEffect(() => { if (HTTP_AUTH_MODE) void reload().catch(e => setError(e.message)); }, [player?.id]);
+  async function act(action: Record<string, unknown>) {
+    if (locked.current) throw new Error('Betslip is updating. Please retry.');
+    locked.current = true; setBusy(true); setError('');
+    try {
+      if (!current.current) await reload();
+      const result = await request({ ...action, revision: current.current!.revision });
+      if (result.columnsResult) return result.columnsResult as ColumnsResult;
+      current.current = result; setDraft(result);
+      window.dispatchEvent(new CustomEvent('backend-slip-updated', { detail: result }));
+      return undefined;
+    } catch (e) { setError((e as Error).message); await reload().catch(() => {}); throw e; }
+    finally { locked.current = false; setBusy(false); }
+  }
+  async function add(selection: BackendPick) {
+    await act({ action: 'add', selection }); setTab(current.current?.variant === 2 ? 'bs2' : 'bs1');
+  }
+  return <Context.Provider value={{ draft, busy, error, selectedTab, setTab, act, add, reload }}>{children}</Context.Provider>;
+}
+export function useBackendSlip() { const value = useContext(Context); if (!value) throw new Error('Missing BackendSlipProvider'); return value; }
