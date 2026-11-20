@@ -49,7 +49,7 @@ export function BetSlipPanel({ onClose }: { onClose?: () => void }) {
   const count = slip.selections.length;
 
   return (
-    <div className="slip">
+    <div className={`slip ${tab === 'bs1' || tab === 'bs2' ? 'backend-slip' : ''}`}>
       <div className="slip-head">
         <div className="seg" role="tablist" aria-label="Bet slip views">
           <button hidden={!showAlternatives && configuredType !== 3} role="tab" aria-selected={tab === 'slip'} className={tab === 'slip' ? 'active' : ''} onClick={() => setTab('slip')}>
