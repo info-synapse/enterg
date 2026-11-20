@@ -1050,3 +1050,7 @@ a.rw-card:hover { border-color: var(--ink-3); }
 .system-columns-table :is(th, td) { text-align: center; white-space: nowrap; padding: 6px 10px; border: 1px solid var(--line); }
 .system-columns-table thead th { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--ink); }
 .system-columns-table tfoot :is(th, td) { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--ink); font-weight: 700; }
+
+.system-columns-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.system-columns-header h2 { margin: 0; }
+.system-columns-header .icon-btn { flex-shrink: 0; margin-left: auto; font-size: 24px; }

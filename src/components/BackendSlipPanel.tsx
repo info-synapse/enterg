@@ -17,13 +17,17 @@ function Amount({ value, disabled, onChange, onCommit }: { value: number; disabl
 export function BackendSlipPanel() {
   const { draft: d, busy, error, act, reload } = useBackendSlip();
   const { balance } = useAuth(); const [columns, setColumns] = useState<ColumnsResult | null>(null);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [columnsError, setColumnsError] = useState('');
+  const [columnsLoading, setColumnsLoading] = useState(false);
+  const [columnsSize, setColumnsSize] = useState(1);
   const currency = balance?.currency ?? 'EUR';
   const [editing, setEditing] = useState<Record<string, number>>({});
   useEffect(() => setEditing({}), [d?.variant, d?.lines.map(l => l.id).join(',')]);
   const stakes = { ...d?.stakes, ...editing };
   const amount = (key: string) => stakes[key] || 0;
   const run = (a: Record<string, unknown>) => { void act(a).catch(() => {}); };
-  useEffect(() => { if (!columns) return; const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setColumns(null); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [columns]);
+  useEffect(() => { if (!columnsOpen) return; const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setColumnsOpen(false); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [columnsOpen]);
   if (!d) return <div className="slip-body"><p>{error || 'Loading betslip…'}</p><button onClick={() => void reload().catch(() => {})}>Retry</button></div>;
   const systems = d.calculation?.systems ?? [];
   const size = d.variant === 2 ? new Set(d.lines.filter(l => l.group !== 'P').map(l => l.group)).size : d.lines.length;
@@ -43,7 +47,15 @@ export function BackendSlipPanel() {
       }));
     }} /></label>; }
   const winnings = (key: string, count: number, price: number) => <span className="bs-winnings">Est. winnings: <strong className="num">{money(amount(key) * count * d!.factor * price, currency)}</strong></span>;
-  const showColumns = async (system: number) => { try { const result = await act({ action: 'columns', size: system }); if (result) setColumns(result); } catch {} };
+  const showColumns = async (system: number) => {
+    setColumnsOpen(true); setColumns(null); setColumnsError(''); setColumnsLoading(true); setColumnsSize(system);
+    try {
+      const result = await act({ action: 'columns', size: system });
+      if (!result) throw new Error('No system columns were returned.');
+      setColumns(result);
+    } catch (e) { setColumnsError((e as Error).message); }
+    finally { setColumnsLoading(false); }
+  };
   return <div className="slip-body backend-slip-body">
     {error && <p role="alert" className="alert">{error}</p>}
     <div className="row-actions bs-actions"><button className="btn btn-ghost" disabled={busy} onClick={() => run({ action: 'calculate' })}>Update</button><button className="btn btn-ghost" disabled={busy} onClick={() => run({ action: 'clear' })}>Clear</button></div>
@@ -69,11 +81,13 @@ export function BackendSlipPanel() {
     </section>)}
     <div className="bs-totals"><div className="kv"><span>Total stake</span><strong>{money(cost, currency)}</strong></div><div className="kv"><span>Total payout</span><strong>{money(payout, currency)}</strong></div></div>
     <button className="btn btn-primary" disabled>Submit — placement not connected</button>
-    {columns && createPortal(<div className="backdrop" onClick={() => setColumns(null)}><div role="dialog" aria-modal="true" aria-label="System columns" className="card system-columns-dialog" onClick={e => e.stopPropagation()} style={{ margin: '5vh auto', width: '95vw', maxHeight: '85vh', overflow: 'auto' }}>
-      <h2>System columns</h2><button autoFocus className="btn btn-ghost" onClick={() => setColumns(null)}>Close</button>
-      <div className="system-columns-scroll" role="region" aria-label="System combinations" tabIndex={0}><table className="table system-columns-table"><thead><tr><th>Event</th><th>Market</th><th>P</th>{columns.columns.map(c => <th key={c.index}>{c.index}</th>)}</tr></thead>
+    {columnsOpen && createPortal(<div className="backdrop" onClick={() => setColumnsOpen(false)}><div role="dialog" aria-modal="true" aria-label="System columns" className="card system-columns-dialog" onClick={e => e.stopPropagation()} style={{ margin: '5vh auto', width: '95vw', maxHeight: '85vh', overflow: 'auto' }}>
+      <div className="system-columns-header"><h2>System columns</h2><button autoFocus type="button" className="icon-btn" aria-label="Close system columns" onClick={() => setColumnsOpen(false)}>×</button></div>
+      {columnsLoading && <p role="status">Loading system columns…</p>}
+      {columnsError && <div role="alert">{columnsError} <button className="btn btn-ghost" disabled={busy || columnsLoading} onClick={() => void showColumns(columnsSize)}>Retry</button></div>}
+      {columns && <div className="system-columns-scroll" role="region" aria-label="System combinations" tabIndex={0}><table className="table system-columns-table"><thead><tr><th>Event</th><th>Market</th><th>P</th>{columns.columns.map(c => <th key={c.index}>{c.index}</th>)}</tr></thead>
         <tbody>{columns.selections.map((s, i) => s.hasPresentationData ? <tr key={i}><td>{s.groupCode} {s.eventDescription}</td><td>{s.gameDescription}</td><td>{s.banker ? 'X' : ''}</td>{columns.columns.map(c => <td key={c.index}>{c.cells[i]?.trim() || ''}</td>)}</tr> : null)}</tbody>
-        <tfoot><tr><th colSpan={3}>Total odds</th>{columns.columns.map(c => <td key={c.index}>{odds(c.odds)}</td>)}</tr></tfoot></table></div>
+        <tfoot><tr><th colSpan={3}>Total odds</th>{columns.columns.map(c => <td key={c.index}>{odds(c.odds)}</td>)}</tr></tfoot></table></div>}
     </div></div>, document.body)}
   </div>;
 }
