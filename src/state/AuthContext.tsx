@@ -64,16 +64,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
   }, [restoreAttempt]);
 
+  const lastActivitySent = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
     if (!HTTP_AUTH_MODE || !player) return;
     const controllers = new Set<AbortController>();
     let active = true;
     const onActivity = (event: Event) => {
       if (!event.isTrusted || signingOut.current || (event instanceof KeyboardEvent && event.repeat)) return;
+      const activityTime = performance.now();
+      if (activityTime - lastActivitySent.current < 2000 || controllers.size > 0) return;
+      lastActivitySent.current = activityTime;
       const current = revision.current;
       const controller = new AbortController();
       controllers.add(controller);
-      // Each user event reaches the gateway; only the gateway caches validation.
+      // Send immediately, then suppress event bursts for two seconds; never queue idle renewals.
       api.auth.activity(controller.signal).then(() => {
         if (active && current === revision.current) setSessionError('');
       }).catch((error: unknown) => {

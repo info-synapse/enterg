@@ -15,12 +15,15 @@ function Amount({ value, disabled, onChange, onCommit }: { value: number; disabl
     }} onBlur={() => onCommit(Number(text.replace(',', '.')) || 0)} />;
 }
 export function BackendSlipPanel() {
-  const { draft: d, busy, error, act, reload } = useBackendSlip();
-  const { balance } = useAuth(); const [columns, setColumns] = useState<ColumnsResult | null>(null);
+  const { draft: d, busy, error, act, reload, submission, previousSubmission, submit } = useBackendSlip();
+  const { balance, player } = useAuth(); const [columns, setColumns] = useState<ColumnsResult | null>(null);
+  const results = submission ?? previousSubmission;
+  const [resultsOpen, setResultsOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [columnsError, setColumnsError] = useState('');
   const [columnsLoading, setColumnsLoading] = useState(false);
   const [columnsSize, setColumnsSize] = useState(1);
+  useEffect(() => { if (!resultsOpen) return; const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setResultsOpen(false); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [resultsOpen]);
   const currency = balance?.currency ?? 'EUR';
   const [editing, setEditing] = useState<Record<string, number>>({});
   useEffect(() => setEditing({}), [d?.variant, d?.lines.map(l => l.id).join(',')]);
@@ -33,11 +36,11 @@ export function BackendSlipPanel() {
   const size = d.variant === 2 ? new Set(d.lines.filter(l => l.group !== 'P').map(l => l.group)).size : d.lines.length;
   const rows = [
     ...d.lines.map(l => ({ key: `single:${l.id}`, count: 1, price: l.odds })),
-    ...(d.lines.length >= 2 ? [{ key: 'straight', count: 1, price: d.lines.reduce((a, l) => a * l.odds, 1) }] : []),
+    ...(d.lines.length >= 2 ? [{ key: 'straight', count: d.variant === 2 ? systems.find(s => s.size === size)?.columnCount ?? 1 : 1, price: d.variant === 2 ? systems.find(s => s.size === size)?.couponOdds ?? 0 : d.lines.reduce((a, l) => a * l.odds, 1) }] : []),
     ...systems.filter(s => s.size !== size).map(s => ({ key: `system:${s.size}`, count: s.columnCount, price: s.couponOdds })),
   ];
   const cost = rows.reduce((n, r) => n + amount(r.key) * r.count, 0);
-  const payout = rows.reduce((n, r) => n + amount(r.key) * r.count * d.factor * r.price, 0);
+  const payout = rows.reduce((n, r) => n + amount(r.key) * d.factor * r.price, 0);
   function stake(key: string) { return <label className="bs-stake">Stake: <Amount value={amount(key)} disabled={busy}
     onChange={value => setEditing(prev => ({ ...prev, [key]: value }))}
     onCommit={value => {
@@ -46,7 +49,7 @@ export function BackendSlipPanel() {
         const next = { ...prev }; if (next[key] === value) delete next[key]; return next;
       }));
     }} /></label>; }
-  const winnings = (key: string, count: number, price: number) => <span className="bs-winnings">Est. winnings: <strong className="num">{money(amount(key) * count * d!.factor * price, currency)}</strong></span>;
+  const winnings = (key: string, price: number) => <span className="bs-winnings">Est. winnings: <strong className="num">{money(amount(key) * d!.factor * price, currency)}</strong></span>;
   const showColumns = async (system: number) => {
     setColumnsOpen(true); setColumns(null); setColumnsError(''); setColumnsLoading(true); setColumnsSize(system);
     try {
@@ -67,20 +70,27 @@ export function BackendSlipPanel() {
       <div className="bs-controls">
         {d.variant === 2 ? <select className="input bs-group" aria-label={`Group for ${l.eventName}`} value={l.group} disabled={busy} onChange={e => run({ action: 'line', id: l.id, group: e.target.value })}>{'ABCDEFGHIJKLP'.split('').map(g => <option key={g}>{g}</option>)}</select>
           : <label className="bs-banker" title="Banker"><input type="checkbox" aria-label={`Banker for ${l.eventName}`} checked={l.banker} disabled={busy} onChange={e => run({ action: 'line', id: l.id, banker: e.target.checked })} /> B</label>}
-        {stake(`single:${l.id}`)}{winnings(`single:${l.id}`, 1, l.odds)}
+        {stake(`single:${l.id}`)}{winnings(`single:${l.id}`, l.odds)}
       </div>
     </div>)}
     {d.lines.length >= 2 && <section className="bs-system bs-straight">
-      <div className="bs-system-title"><strong>Straight ({d.lines.length})</strong><span>Lines: 1</span><strong className="num">{odds(rows.find(r => r.key === 'straight')!.price)}</strong></div>
-      <div className="bs-controls">{stake('straight')}{winnings('straight', 1, rows.find(r => r.key === 'straight')!.price)}</div>
+      <div className="bs-system-title"><strong>Straight ({d.lines.length})</strong><span>Lines: {rows.find(r => r.key === 'straight')!.count}</span><strong className="num">{odds(rows.find(r => r.key === 'straight')!.price)}</strong></div>
+      <div className="bs-controls">{stake('straight')}{winnings('straight', rows.find(r => r.key === 'straight')!.price)}</div>
     </section>}
     {d.calculationError && <p className="alert" role="alert">{d.calculationError}</p>}
     {systems.filter(s => s.size !== size).map(s => <section className="bs-system" key={s.size}>
       <div className="bs-system-title"><strong>{s.size === 1 ? 'Singles system' : `Multiples ${s.size}/${size}`}</strong><span>Lines: {s.columnCount} <button className="bs-help" aria-label={`Show columns for system ${s.size}`} disabled={busy} onClick={() => void showColumns(s.size)}>?</button></span><strong className="num">{odds(s.couponOdds)}</strong></div>
-      <div className="bs-controls">{stake(`system:${s.size}`)}{winnings(`system:${s.size}`, s.columnCount, s.couponOdds)}</div>
+      <div className="bs-controls">{stake(`system:${s.size}`)}{winnings(`system:${s.size}`, s.couponOdds)}</div>
     </section>)}
     <div className="bs-totals"><div className="kv"><span>Total stake</span><strong>{money(cost, currency)}</strong></div><div className="kv"><span>Total payout</span><strong>{money(payout, currency)}</strong></div></div>
-    <button className="btn btn-primary" disabled>Submit — placement not connected</button>
+    <button className="btn btn-primary" disabled={busy || !player || cost <= 0 || !!(submission && !submission.complete)} onMouseDown={e => e.preventDefault()} onClick={() => { setResultsOpen(true); void submit(stakes).then(() => setEditing({})).catch(() => {}); }}>{player ? 'Submit' : 'Log in to submit'}</button>
+    {results && <button className="btn btn-ghost" onClick={() => setResultsOpen(true)}>{submission ? 'View submission results' : 'View previous submission results'}</button>}
+    {resultsOpen && createPortal(<div className="backdrop" onClick={() => setResultsOpen(false)}><div role="dialog" aria-modal="true" aria-label="Bet submission results" className="card" onClick={e => e.stopPropagation()} style={{ margin: '8vh auto', width: 'min(95vw, 850px)', maxHeight: '80vh', overflow: 'auto', padding: 16 }}>
+      <div className="system-columns-header"><h2>Bet submission results</h2><button autoFocus className="icon-btn" aria-label="Close submission results" onClick={() => setResultsOpen(false)}>×</button></div>
+      {error && <p role="alert">{error}</p>}
+      {results && !results.complete && <p role="status">Processing bets…</p>}
+      <table className="table"><thead><tr><th>Bet</th><th>Status</th><th>Bet ID / reason</th><th /></tr></thead><tbody>{results?.rows.map(r => <tr key={r.key}><td>{r.key}</td><td>{r.status}</td><td>{r.betId ? `${r.betId} · ` : ''}{r.message}</td><td>{r.confirmationStatus === 1 && <button className="btn btn-ghost" disabled title="Pending bets screen will be implemented next">go to pending bets</button>}</td></tr>)}</tbody></table>
+    </div></div>, document.body)}
     {columnsOpen && createPortal(<div className="backdrop" onClick={() => setColumnsOpen(false)}><div role="dialog" aria-modal="true" aria-label="System columns" className="card system-columns-dialog" onClick={e => e.stopPropagation()} style={{ margin: '5vh auto', width: '95vw', maxHeight: '85vh', overflow: 'auto' }}>
       <div className="system-columns-header"><h2>System columns</h2><button autoFocus type="button" className="icon-btn" aria-label="Close system columns" onClick={() => setColumnsOpen(false)}>×</button></div>
       {columnsLoading && <p role="status">Loading system columns…</p>}
