@@ -1,3 +1,5 @@
+import { useBackendSlip } from '@/state/BackendSlipContext';
+import { DiscoveryRail } from './DiscoveryRail';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api';
@@ -8,7 +10,7 @@ import { HTTP_AUTH_MODE, LOGIN_TEST_MODE } from '@/api/mode';
 import type { Competition, Game, Sport, SportEvent } from '@/api/types';
 import { money } from '@/lib/format';
 import { useAuth } from '@/state/AuthContext';
-import { useTheme } from '@/state/ThemeContext';
+import { useTheme, type NavGroup } from '@/state/ThemeContext';
 import { useBetSlip } from '@/state/BetSlipContext';
 import { useFavourites } from '@/state/FavouritesContext';
 import { BrandMark, Icon } from './Icon';
@@ -45,6 +47,40 @@ function ThemeButton() {
       <Icon name={dark ? 'sun' : 'moon'} />
     </button>
   );
+}
+
+function ConfigMenu() {
+  const { color, setColor } = useTheme();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } };
+    document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape);
+    ref.current?.querySelector<HTMLButtonElement>('[data-config-close]')?.focus();
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  return <div className="config-menu" ref={ref}>
+    <button ref={button} className="btn btn-ghost config-trigger" aria-haspopup="dialog" aria-expanded={open} aria-controls="visual-config" onClick={() => setOpen(o => !o)}>Config</button>
+    {open && <div id="visual-config" className="card config-popover" role="dialog" aria-label="Display configuration">
+      <div className="kv"><strong>Display configuration</strong><button data-config-close className="icon-btn" aria-label="Close configuration" onClick={() => { setOpen(false); button.current?.focus(); }}><Icon name="close" size={18} /></button></div>
+      <div><p className="hint">Appearance</p><ThemeChoice /></div>
+      <label htmlFor="visual-color">Odds color</label>
+      <select id="visual-color" className="input" value={color} onChange={e => setColor(e.target.value as 'default' | 'blue' | 'green')}>
+        <option value="default">Default</option><option value="blue">Light blue</option><option value="green">Light green</option>
+      </select>
+      <span className="config-odds-preview">1.85 · 2.40 · 3.10</span>
+      <p className="hint">Preferences are remembered for 20 days.</p>
+    </div>}
+  </div>;
+}
+
+function NavSection({ group, title, children }: { group: NavGroup; title: string; children: ReactNode }) {
+  const { collapsed, toggleGroup } = useTheme();
+  return <div><h3><button className="nav-section-toggle" aria-expanded={!collapsed[group]} aria-controls={`nav-section-${group}`} onClick={() => toggleGroup(group)}>
+    {title}<Icon name={collapsed[group] ? 'chevronRight' : 'chevronDown'} size={16} />
+  </button></h3><div id={`nav-section-${group}`} hidden={collapsed[group]}>{children}</div></div>;
 }
 
 function AccountMenu() {
@@ -118,6 +154,7 @@ export function Header({ onSearch }: { onSearch: () => void }) {
         {HTTP_AUTH_MODE && player && <WalletBalance />}
         <button className="icon-btn" onClick={onSearch} aria-label="Search"><Icon name="search" /></button>
         <span className="hide-mobile"><ThemeButton /></span>
+        <ConfigMenu />
         {restoring ? <span role="status">Checking session…</span> : sessionError && !player ? <button className="btn btn-ghost" onClick={retrySession}>Retry session check</button> : player ? (
           <>
             <AccountMenu />
@@ -146,25 +183,22 @@ export function LeftNav({ sports, competitions }: { sports: Sport[]; competition
         <NavLink to="/account/bets"><Icon name="bets" size={18} />My bets</NavLink>
       </div>
       {mine.length > 0 && (
-        <div>
-          <h3>My competitions</h3>
+        <NavSection group="mine" title="My competitions">
           {mine.map((c) => (
             <NavLink key={c.id} to={`/sport/${c.sportId}/competition/${c.id}`}><Icon name="star" size={18} />{c.name}</NavLink>
           ))}
-        </div>
+        </NavSection>
       )}
-      <div>
-        <h3>Top competitions</h3>
+      <NavSection group="top" title="Top competitions">
         {competitions.filter((c) => c.featured && !fav.isFav(c.id)).slice(0, 8).map((c) => (
           <NavLink key={c.id} to={`/sport/${c.sportId}/competition/${c.id}`}><Flag region={c.region} size={18} />{c.name}</NavLink>
         ))}
-      </div>
-      <div>
-        <h3>Sports A–Z</h3>
+      </NavSection>
+      <NavSection group="sports" title="Sports A–Z">
         {sports.map((s) => (
           <NavLink key={s.id} to={`/sport/${s.id}`}><Icon name={s.icon} size={18} />{s.name}{s.liveCount > 0 && <span className="count num">{s.liveCount}</span>}</NavLink>
         ))}
-      </div>
+      </NavSection>
     <BackendSportsMenu />
     </aside>
   );
@@ -259,7 +293,10 @@ export function AppFrame({ children, left, slipRail = true }: { children: ReactN
   const [search, setSearch] = useState(false);
   const mode = useMode();
   const { pathname } = useLocation();
-  const { setSheetOpen } = useBetSlip();
+  const { setSheetOpen, selections } = useBetSlip();
+  const { draft } = useBackendSlip();
+  const { player } = useAuth();
+  const showBetSlip = slipRail && (!!player || selections.length > 0 || (draft?.lines.length ?? 0) > 0);
   useEffect(() => {
     window.scrollTo(0, 0);
     setSheetOpen(false);
@@ -267,14 +304,14 @@ export function AppFrame({ children, left, slipRail = true }: { children: ReactN
   useEffect(() => {
     if (HTTP_AUTH_MODE && mode === 'sports') void loadMainGameForecasts().catch(() => { /* Loader logs failure; no mock IDs are substituted. */ });
   }, [mode]);
-  const shellCls = left ? 'shell' : slipRail ? 'shell no-left' : 'shell full';
+  const shellCls = left ? (slipRail ? 'shell' : 'shell no-right') : slipRail ? 'shell no-left' : 'shell full';
   return (
     <>
       <Header onSearch={() => setSearch(true)} />
       <div className={shellCls}>
         {left}
-        <main className="main" id="main">{children}<Footer /></main>
-        {slipRail && <aside className="rail" aria-label="Bet slip"><BetSlipPanel /></aside>}
+        <main className="main" id="main">{children}{slipRail && <div className="discovery-mobile"><DiscoveryRail /></div>}<Footer /></main>
+        {slipRail && <aside className="rail" aria-label="Bet slip and discovery">{showBetSlip && <BetSlipPanel />}<DiscoveryRail /></aside>}
       </div>
       <div className="demo-banner">{LOGIN_TEST_MODE ? 'Mixed mode · backend account login · sample sports/casino content' : 'Prototype with sample data · log in with any username and a password of 4+ characters'}</div>
       <BottomNav />

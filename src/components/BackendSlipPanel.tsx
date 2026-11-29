@@ -15,7 +15,7 @@ function Amount({ value, disabled, onChange, onCommit }: { value: number; disabl
     }} onBlur={() => onCommit(Number(text.replace(',', '.')) || 0)} />;
 }
 export function BackendSlipPanel() {
-  const { draft: d, busy, error, act, reload, submission, previousSubmission, submit } = useBackendSlip();
+  const { draft: d, busy, error, act, reload, submission, previousSubmission, submit, bonuses, bonusesLoading, bonusesError, bonusId, setBonusId, reloadBonuses } = useBackendSlip();
   const { balance, player } = useAuth(); const [columns, setColumns] = useState<ColumnsResult | null>(null);
   const results = submission ?? previousSubmission;
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -60,6 +60,15 @@ export function BackendSlipPanel() {
     finally { setColumnsLoading(false); }
   };
   return <div className="slip-body backend-slip-body">
+    {player && <>
+    <label className="bs-bonus"><span>Bonus</span><select className="input" aria-label="Select bonus" style={{ width: '100%', minWidth: 0 }} value={bonusId} disabled={busy || !player || bonusesLoading} onChange={e => setBonusId(Number(e.target.value))}>
+      <option value={0}>{'<select bonus>'}</option>
+      {bonusId !== 0 && !bonuses.some(b => b.id === bonusId) && <option value={bonusId}>Selected bonus — reload required</option>}
+      {bonuses.map(b => <option key={b.id} value={b.id}>{b.name} — {money(b.amount, currency)}</option>)}
+    </select></label>
+    {bonusesLoading && <p role="status">Loading bonuses…</p>}
+    {bonusesError && <p role="alert">{bonusesError} <button className="btn btn-ghost" disabled={busy || bonusesLoading} onClick={() => void reloadBonuses()}>Reload bonuses</button></p>}
+    </>}
     {error && <p role="alert" className="alert">{error}</p>}
     <div className="row-actions bs-actions"><button className="btn btn-ghost" disabled={busy} onClick={() => run({ action: 'calculate' })}>Update</button><button className="btn btn-ghost" disabled={busy} onClick={() => run({ action: 'clear' })}>Clear</button></div>
     {!d.lines.length && <div className="slip-empty">Select backend odds to add up to 20 selections.</div>}
@@ -97,7 +106,7 @@ export function BackendSlipPanel() {
       {columnsError && <div role="alert">{columnsError} <button className="btn btn-ghost" disabled={busy || columnsLoading} onClick={() => void showColumns(columnsSize)}>Retry</button></div>}
       {columns && <div className="system-columns-scroll" role="region" aria-label="System combinations" tabIndex={0}><table className="table system-columns-table"><thead><tr><th>Event</th><th>Market</th><th>P</th>{columns.columns.map(c => <th key={c.index}>{c.index}</th>)}</tr></thead>
         <tbody>{columns.selections.map((s, i) => s.hasPresentationData ? <tr key={i}><td>{s.groupCode} {s.eventDescription}</td><td>{s.gameDescription}</td><td>{s.banker ? 'X' : ''}</td>{columns.columns.map(c => <td key={c.index}>{c.cells[i]?.trim() || ''}</td>)}</tr> : null)}</tbody>
-        <tfoot><tr><th colSpan={3}>Total odds</th>{columns.columns.map(c => <td key={c.index}>{odds(c.odds)}</td>)}</tr></tfoot></table></div>}
+        <tfoot><tr><th colSpan={3}>Total odds</th>{columns.columns.map(c => <td key={c.index} className="odds-number">{odds(c.odds)}</td>)}</tr></tfoot></table></div>}
     </div></div>, document.body)}
   </div>;
 }

@@ -102,11 +102,13 @@ export function SportPage() {
   if (isBackendSport(sportId) && (loading || error || !sport)) return <SportsFrame>{loading ? <p role="status">Loading sport…</p> : error ? <p role="alert">Could not load sports and competitions. <button className="btn btn-ghost" onClick={reload}>Retry</button></p> : <p>Sport not found.</p>}</SportsFrame>;
   return (
     <SportsFrame>
+      <div className="sport-page-compact">
       <SportStrip active={sportId} />
       <SportTabs sportId={sportId} tab={t} />
       {t === 'highlights' && <Highlights key={sportId} sportId={sportId} />}
       {t === 'competitions' && <Competitions key={sportId} sportId={sportId} />}
       {t === 'coupon' && <Coupon key={sportId} sportId={sportId} />}
+      </div>
     </SportsFrame>
   );
 }

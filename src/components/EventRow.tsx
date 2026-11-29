@@ -81,14 +81,14 @@ function columnLabels(list: SportEvent[]) {
 
 type GroupBy = 'competition' | 'day' | 'time';
 
-/** Event list grouped by competition (default), by day, or flat by kick-off time. */
+/** Event list grouped by competition (default), by day and competition, or flat by kick-off time. */
 export function EventList({ events, emptyText = 'No events right now.', groupBy = 'competition' }: { events: SportEvent[]; emptyText?: string; groupBy?: GroupBy }) {
   const [page, setPage] = useState({ events, limit: 100 });
   const limit = page.events === events ? page.limit : 100;
   const visible = events.some(e => e.readOnly) ? events.slice(0, limit) : events;
   if (!events.length) return <div className="event-list"><div className="empty"><Icon name="sports" size={28} />{emptyText}</div></div>;
   const groups = new Map<string, SportEvent[]>();
-  const key = (e: SportEvent) => (groupBy === 'competition' ? e.competitionId : groupBy === 'day' ? dayLabel(e.startTime) : 'all');
+  const key = (e: SportEvent) => (groupBy === 'competition' ? e.competitionId : groupBy === 'day' ? JSON.stringify([dayLabel(e.startTime), e.competitionId]) : 'all');
   visible.forEach((e) => { const k = key(e); const list = groups.get(k); if (list) list.push(e); else groups.set(k, [e]); });
   return (
     <div className="event-list labels-in-head">
@@ -97,13 +97,13 @@ export function EventList({ events, emptyText = 'No events right now.', groupBy 
         return (
           <div key={title}>
             <div className="comp-head">
-              {groupBy === 'competition' && (list[0].readOnly ? <CatalogIcon url={list[0].competitionIcon} region={list[0].competitionRegion} imageWidth={42} imageHeight={14} /> : <Flag region={regionOf(list[0].competitionName)} size={18} />)}
-              <span>{groupBy === 'time' ? 'By kick-off time' : groupBy === 'competition' ? list[0].competitionName : title}</span>
+              {groupBy !== 'time' && (list[0].readOnly ? <CatalogIcon url={list[0].competitionIcon} region={list[0].competitionRegion} imageWidth={42} imageHeight={14} /> : <Flag region={regionOf(list[0].competitionName)} size={18} />)}
+              <span>{groupBy === 'time' ? 'By kick-off time' : groupBy === 'competition' ? list[0].competitionName : `${list[0].competitionName} · ${dayLabel(list[0].startTime)}`}</span>
               <span className="cols" style={{ gridTemplateColumns: `repeat(${cols.length}, 64px)`, marginRight: 46 }}>
                 {cols.map((c, i) => <span key={i} title={c}>{c.length > 9 ? c.slice(0, 8) + '…' : c}</span>)}
               </span>
             </div>
-            {list.map((e) => <EventRow key={e.id} event={e} showCompetition={groupBy !== 'competition'} />)}
+            {list.map((e) => <EventRow key={e.id} event={e} showCompetition={groupBy === 'time'} />)}
           </div>
         );
       })}

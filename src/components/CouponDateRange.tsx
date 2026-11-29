@@ -32,7 +32,7 @@ export function CouponDateRange({ dates, value, onChange }: { dates: Window[]; v
   });
   return <section aria-label="Match date range">
     <p className="hint" style={{ fontSize: '0.72rem' }} aria-live="polite">{label(pair[0])} – {label(pair[1])}{!value?.startsWith('range:') ? ' · Drag or use arrow keys to apply' : ''}</p>
-    <div style={{ overflowX: 'auto', padding: '8px 0' }}>
+    <div style={{ overflowX: 'auto', padding: '4px 0' }}>
       <div style={{ position: 'relative', width: days.length * 76, height: 40 }}>
         <div style={{ display: 'flex', position: 'absolute', top: 0 }}>
           {days.map((d, i) => <button key={dayId(d)} title={d.toLocaleDateString('en-GB', { dateStyle: 'full' })} onClick={() => commit([i, i])} style={{ width: 76, height: 40, fontSize: '0.72rem', flexShrink: 0, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink)' }}>{label(i)}</button>)}

@@ -109,7 +109,7 @@ export function BetSlipPanel({ onClose }: { onClose?: () => void }) {
                         <ul className="bb-mini">{s.builder.map((b) => <li key={b.selectionId}>{b.label} <span className="hint">{b.marketName}</span></li>)}</ul>
                       )}
                     </div>
-                    <span className="o">{fmtOdds(slip.liveOdds(s))}</span>
+                    <span className="o odds-number">{fmtOdds(slip.liveOdds(s))}</span>
                     <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => slip.remove(s.selectionId)} aria-label={`Remove ${s.label}`}><Icon name="close" size={16} /></button>
                   </div>
                   {slip.mode === 'single' && (
@@ -124,7 +124,7 @@ export function BetSlipPanel({ onClose }: { onClose?: () => void }) {
           <div className="slip-foot">
             {slip.mode === 'combo' && (
               <>
-                <div className="kv"><span>Total odds</span><strong>{fmtOdds(slip.totalOdds)}</strong></div>
+                <div className="kv"><span>Total odds</span><strong className="odds-number">{fmtOdds(slip.totalOdds)}</strong></div>
                 <StakeInput id="stake-combo" value={slip.stakes.combo || 0} onChange={(v) => slip.setStake('combo', v)} />
               </>
             )}

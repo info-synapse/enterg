@@ -7,8 +7,10 @@ export interface BackendLine extends BackendPick { id: number; odds: number; par
 export interface BackendDraft { revision: number; variant: number; lines: BackendLine[]; stakes: Record<string, number>; factor: number; calculationError: string;
   calculation: null | { systems: { size: number; columnCount: number; couponOdds: number }[] }; productionType?: number }
 export interface ColumnsResult { selections: { index: number; eventDescription: string; gameDescription: string; groupCode: string; banker: boolean; hasPresentationData: boolean }[]; columns: { index: number; odds: number; cells: string[] }[] }
+export interface ActiveBonus { id: number; name: string; amount: number; consumeParam1: number }
 export interface Submission { id: string; complete: boolean; rows: { key: string; status: 'pending' | 'saved' | 'rejected' | 'error' | 'negotiation' | 'not-sent'; betId?: string; message: string; confirmationStatus?: number }[] }
 type Slip = { draft: BackendDraft | null; busy: boolean; error: string; selectedTab: string; setTab: (tab: string) => void;
+  bonuses: ActiveBonus[]; bonusesLoading: boolean; bonusesError: string; bonusId: number; setBonusId: (id: number) => void; reloadBonuses: () => Promise<void>;
   submission: Submission | null; previousSubmission: Submission | null; submit: (stakes: Record<string, number>) => Promise<void>;
   act: (action: Record<string, unknown>) => Promise<ColumnsResult | undefined>; add: (selection: BackendPick) => Promise<void>; reload: () => Promise<void> };
 const Context = createContext<Slip | null>(null);
@@ -24,6 +26,31 @@ export function BackendSlipProvider({ children }: { children: ReactNode }) {
   const completedSubmission = useRef('');
   const owner = useRef(player?.id); owner.current = player?.id;
   const storageKey = `enterg-submission:${player?.id ?? 'anonymous'}`;
+  const [bonuses, setBonuses] = useState<ActiveBonus[]>([]), [bonusesLoading, setBonusesLoading] = useState(false), [bonusesError, setBonusesError] = useState('');
+  const [bonusSelection, setBonusSelection] = useState<{ account: string; id: number } | null>(null);
+  const bonusId = bonusSelection?.account === player?.id ? bonusSelection?.id ?? 0 : 0;
+  const setBonusId = (id: number) => setBonusSelection(player ? { account: player.id, id } : null);
+  const bonusRequest = useRef(0);
+  async function reloadBonuses() {
+    const version = ++bonusRequest.current, account = player?.id;
+    if (!account || !HTTP_AUTH_MODE) { setBonuses([]); setBonusesLoading(false); return; }
+    setBonusesLoading(true); setBonusesError('');
+    try {
+      const result = await request({ action: 'bonuses' });
+      if (version === bonusRequest.current && owner.current === account) {
+        setBonuses(result.bonuses);
+        setBonusSelection(selected => selected && selected.account === account && result.bonuses.some((b: ActiveBonus) => b.id === selected.id) ? selected : null);
+      }
+    } catch (error) {
+      if (version === bonusRequest.current && owner.current === account) { setBonuses([]); setBonusesError((error as Error).message); }
+    } finally { if (version === bonusRequest.current) setBonusesLoading(false); }
+  }
+  useEffect(() => {
+    setBonusSelection(null); setBonuses([]); setBonusesError('');
+    void reloadBonuses();
+    return () => { ++bonusRequest.current; };
+  }, [player?.id]);
+
   useEffect(() => {
     setSubmission(null); setPreviousSubmission(null);
     if (!player || !HTTP_AUTH_MODE) return;
@@ -60,7 +87,7 @@ export function BackendSlipProvider({ children }: { children: ReactNode }) {
     setSubmission({ id, complete: false, rows: Object.entries(stakes).filter(([,v]) => v > 0).map(([key]) => ({ key, status: 'pending', message: 'Submitting…' })) });
     locked.current = true; setBusy(true); setError('');
     try {
-      const result = await request({ action: 'submit', submissionId: id, revision: current.current!.revision, stakes });
+      const result = await request({ action: 'submit', submissionId: id, revision: current.current!.revision, stakes, bonusId });
       if (owner.current === account) {
         setSubmission(result.submission);
         if (result.submission.complete) {
@@ -75,7 +102,7 @@ export function BackendSlipProvider({ children }: { children: ReactNode }) {
       if ((e as Error & { status?: number }).status && (e as Error & { status?: number }).status! < 500) {
         localStorage.removeItem(storageKey); setSubmission(null);
       } else if (owner.current === account) setSubmission(prev => prev && ({ ...prev, complete: true, rows: prev.rows.map(r => ({ ...r, status: 'error', message: 'Response unavailable. Check bet history before manually submitting again.' })) }));
-    } finally { await reload().catch(() => {}); locked.current = false; setBusy(false); }
+    } finally { await reload().catch(() => {}); if (owner.current === account) void reloadBonuses(); locked.current = false; setBusy(false); }
   }
   async function request(body?: Record<string, unknown>) {
     const r = await fetch(`${base}/betslip`, { method: body ? 'POST' : 'GET', credentials: 'include', cache: 'no-store',
@@ -120,6 +147,6 @@ export function BackendSlipProvider({ children }: { children: ReactNode }) {
   async function add(selection: BackendPick) {
     await act({ action: 'add', selection }); setTab(current.current?.variant === 2 ? 'bs2' : 'bs1');
   }
-  return <Context.Provider value={{ draft, busy, error, submission, previousSubmission, submit, selectedTab, setTab, act, add, reload }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ draft, busy, error, bonuses, bonusesLoading, bonusesError, bonusId, setBonusId, reloadBonuses, submission, previousSubmission, submit, selectedTab, setTab, act, add, reload }}>{children}</Context.Provider>;
 }
 export function useBackendSlip() { const value = useContext(Context); if (!value) throw new Error('Missing BackendSlipProvider'); return value; }
