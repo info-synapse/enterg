@@ -11,7 +11,7 @@ export interface ActiveBonus { id: number; name: string; amount: number; consume
 export interface Submission { id: string; complete: boolean; rows: { key: string; status: 'pending' | 'saved' | 'rejected' | 'error' | 'negotiation' | 'not-sent'; betId?: string; message: string; confirmationStatus?: number }[] }
 type Slip = { draft: BackendDraft | null; busy: boolean; error: string; selectedTab: string; setTab: (tab: string) => void;
   bonuses: ActiveBonus[]; bonusesLoading: boolean; bonusesError: string; bonusId: number; setBonusId: (id: number) => void; reloadBonuses: () => Promise<void>;
-  submission: Submission | null; previousSubmission: Submission | null; submit: (stakes: Record<string, number>) => Promise<void>;
+  submission: Submission | null; previousSubmission: Submission | null; submit: (stakes: Record<string, number>, safeBet?: boolean) => Promise<void>;
   act: (action: Record<string, unknown>) => Promise<ColumnsResult | undefined>; add: (selection: BackendPick) => Promise<void>; reload: () => Promise<void> };
 const Context = createContext<Slip | null>(null);
 const base = import.meta.env.VITE_API_BASE_URL ?? '/api';
@@ -78,7 +78,7 @@ export function BackendSlipProvider({ children }: { children: ReactNode }) {
     void poll();
     return () => { cancelled = true; clearTimeout(timer); };
   }, [player?.id]);
-  async function submit(stakes: Record<string, number>) {
+  async function submit(stakes: Record<string, number>, safeBet = false) {
     if (!player || locked.current) return;
     if (localStorage.getItem(storageKey) && !submission) { setError('Checking the previous submission. Please wait.'); return; }
     if (submission && !submission.complete) throw new Error('Wait for the current submission to finish.');
@@ -87,7 +87,7 @@ export function BackendSlipProvider({ children }: { children: ReactNode }) {
     setSubmission({ id, complete: false, rows: Object.entries(stakes).filter(([,v]) => v > 0).map(([key]) => ({ key, status: 'pending', message: 'Submitting…' })) });
     locked.current = true; setBusy(true); setError('');
     try {
-      const result = await request({ action: 'submit', submissionId: id, revision: current.current!.revision, stakes, bonusId });
+      const result = await request({ action: 'submit', submissionId: id, revision: current.current!.revision, stakes, bonusId, safeBet });
       if (owner.current === account) {
         setSubmission(result.submission);
         if (result.submission.complete) {

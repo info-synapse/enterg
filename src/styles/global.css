@@ -184,7 +184,7 @@ p { margin: 0; }
 .leftnav a.active { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .leftnav .count { margin-left: auto; font-size: var(--fs-xs); color: var(--ink-3); }
 .rail {
-  position: sticky; top: var(--header-h); align-self: start; height: calc(100vh - var(--header-h));
+  position: static; align-self: start; height: auto;
   border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column;
 }
 
@@ -1085,8 +1085,10 @@ a.rw-card:hover { border-color: var(--ink-3); }
 @media (max-width: 640px) { .config-popover { position: fixed; top: calc(var(--header-h) + 8px); right: 12px; max-height: calc(100dvh - var(--header-h) - 24px); overflow-y: auto; } }
 
 /* Editorial discovery cards: below the desktop betslip, below content on smaller screens. */
-.rail { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.rail > .slip { flex: 0 0 auto; height: auto; max-height: calc(100dvh - var(--header-h) - 24px); }
+.rail { overflow: visible; }
+.rail > .slip { flex: 0 0 auto; height: auto; max-height: none; overflow: visible; }
+.rail .slip-body { flex: 0 0 auto; height: auto; max-height: none; overflow: visible; overscroll-behavior: auto; }
+.rail .bb-legs { max-height: none; overflow: visible; }
 .discovery-mobile { display: none; }
 .discovery-rail { --discovery-accent: var(--visual-control-color, #f4c56a); display: flex; flex-direction: column; gap: 14px; padding: 18px 12px 28px; flex-shrink: 0; }
 .discovery-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 9px; letter-spacing: .12em; color: var(--ink-3); }
@@ -1139,3 +1141,22 @@ a.rw-card:hover { border-color: var(--ink-3); }
 @media (max-width: 1180px) { .discovery-mobile { display: block; }.discovery-mobile .discovery-rail { padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }.discovery-heading { grid-column: 1 / -1; } }
 @media (max-width: 540px) { .discovery-mobile .discovery-rail { grid-template-columns: minmax(0,1fr); } }
 @media (prefers-reduced-motion: reduce) { .discover-card,.discover-game-art { transition: none; }.discover-card:hover { transform: none; }.discover-casino:hover .discover-game-art { transform: rotate(9deg); } }
+
+.bs-straight-label, .bs-safe-bet { display: flex; align-items: center; gap: 6px; }
+.bs-straight-label img { width: 40px; height: 15px; object-fit: contain; flex-shrink: 0; }
+.bs-safe-bet { padding: 5px 0; cursor: pointer; }
+
+.bs-pick-banker { display: inline-flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.bs-pick-banker > span { min-width: 0; overflow-wrap: anywhere; }
+
+.bs-elastic-amount { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.bs-elastic { position: relative; width: 22px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink-2); touch-action: none; cursor: ns-resize; user-select: none; flex-shrink: 0; }
+.bs-elastic:hover,.bs-elastic.dragging { border-color: var(--accent); color: var(--accent-text); }
+.bs-elastic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bs-elastic-plus,.bs-elastic-minus { position: absolute; left: 0; right: 0; font-size: 9px; line-height: 9px; text-align: center; pointer-events: none; }
+.bs-elastic-plus { top: 1px; }.bs-elastic-minus { bottom: 1px; }
+.bs-elastic-thumb { display: grid; place-items: center; position: absolute; top: 10px; left: 2px; width: 16px; height: 12px; border-radius: 4px; background: var(--surface-3); font-size: 12px; transition: transform .18s cubic-bezier(.2,1.6,.4,1); pointer-events: none; }
+.bs-elastic.dragging .bs-elastic-thumb { transition: none; }
+.bs-elastic:disabled { opacity: .45; cursor: default; }
+.bs-elastic-tip { position: absolute; bottom: calc(100% + 4px); right: 0; padding: 3px 7px; border-radius: 5px; background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 700; pointer-events: none; z-index: 3; }
+@media (prefers-reduced-motion: reduce) { .bs-elastic-thumb { transition: none; } }
