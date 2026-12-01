@@ -163,7 +163,7 @@ export function Header({ onSearch }: { onSearch: () => void }) {
         ) : (
           <>
             <button className="btn btn-ghost" onClick={() => openAuth('login')}>Log in</button>
-            {!LOGIN_TEST_MODE && <button className="btn btn-primary" onClick={() => openAuth('register')}>Join</button>}
+            <button className="btn btn-primary" onClick={() => openAuth('register')}>Join</button>
           </>
         )}
       </div>

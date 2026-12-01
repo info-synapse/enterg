@@ -1,0 +1,31 @@
+.registration-sheet { width: min(440px, 100%); position: relative; }
+.registration-sheet.registration-wide { width: min(680px, 100%); max-width: 680px; }
+.registration-sheet h2 { font-size: var(--fs-xl); margin: 0 32px 0 0; }
+.registration-sheet p { margin: 0; }
+.registration-close { position: absolute; top: 10px; right: 12px; }
+.registration-fast { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; }
+.registration-fast-heading { display: flex; align-items: center; gap: 8px; }
+.registration-fast-heading h3 { margin: 0; font-size: var(--fs-lg); }
+.registration-fast-heading span { white-space: nowrap; border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 0 8px; }
+.registration-fast-button { background: #043471; color: white; }
+.registration-google { background: white; color: #141622; border: 1px solid var(--line); }
+.registration-manual { background: var(--surface-2); border: 1px solid var(--line); }
+.registration-login { display: grid; justify-items: center; gap: 4px; }
+.registration-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.registration-footer > span, .registration-footer > a { display: inline-flex; align-items: center; gap: 5px; }
+.registration-art { background: url('/images/registration-reference.png') no-repeat; display: inline-block; flex: none; }
+.verification-art { width: 324px; height: 87px; max-width: 100%; margin-inline: auto; border-radius: 8px; background-position: -70px -236px; }
+.gov-art { width: 25px; height: 25px; border-radius: 50%; background-position: -152px -354px; }
+.google-art { width: 20px; height: 20px; border-radius: 50%; background-position: -141px -430px; }
+.envelope-art { width: 22px; height: 18px; border-radius: 2px; background-position: -139px -487px; }
+.pci-art { width: 53px; height: 23px; border-radius: 5px; background-position: -28px -681px; }
+.shield-art { width: 20px; height: 22px; border-radius: 8px; background-position: -139px -681px; }
+.help-art { width: 25px; height: 24px; border-radius: 50%; background-position: -410px -680px; }
+.registration-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.registration-form, .registration-form fieldset { display: grid; gap: 14px; }
+.registration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.registration-consent { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 560px) {
+  .registration-fields { grid-template-columns: 1fr; }
+  .verification-art { width: 100%; height: auto; aspect-ratio: 324 / 87; background-size: 144.14% auto; background-position: 48.95% 36.76%; }
+}

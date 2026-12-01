@@ -22,6 +22,11 @@ async function http<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, 
 const qs = (q: Record<string, unknown>) =>
   '?' + Object.entries(q).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
 
+type RegistrationResult = { created: true } | { created: false; message: string; translation: string };
+
+export const submitManualRegistration = (data: Record<string, string | number>) =>
+  http<RegistrationResult>('POST', '/auth/register', data);
+
 export const httpApi: Api = {
   referenceData: { getTournaments: signal => http('GET', '/sports/tournaments', undefined, signal), getLeftMenuSports: signal => http('GET', '/sports/left-menu', undefined, signal), getMainGameForecasts: signal => http('GET', '/sports/main-game-forecasts', undefined, signal) },
   translations: { getLabels: language => http('GET', `/translations${qs({ language })}`) },
